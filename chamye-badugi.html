@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>참예 바둑이 · 로우바둑이</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    background:radial-gradient(120% 90% at 50% 0%,#27567e 0%,#1a4066 45%,#102a45 100%);
+    color:#fff;min-height:100dvh;overflow-x:hidden;
+  }
+  .wrap{max-width:430px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;min-height:100dvh}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{font-size:21px;margin:0;letter-spacing:-.5px}
+  h1 .sub{font-size:12px;color:#ffe9a8;font-weight:600;margin-left:4px}
+  .guide-btn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:40px}
+  .notice{background:rgba(0,0,0,.38);border:1px solid rgba(255,217,102,.55);color:#ffe9a8;border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.45;text-align:center;font-weight:600}
+  .status{display:flex;gap:8px}
+  .stat{flex:1;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:7px 6px;text-align:center}
+  .stat .k{font-size:11px;color:#bcd9f2}
+  .stat .v{font-size:17px;font-weight:800;color:#ffd966}
+  .phases{display:flex;gap:6px}
+  .phase{flex:1;text-align:center;padding:7px 0;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#cfe4f5}
+  .phase.on{background:#ffd966;color:#3a2a00}
+  .phase.done{background:rgba(255,217,102,.35);color:#ffe9a8}
+  .ais{display:flex;gap:8px}
+  .panel{background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.14);border-radius:16px;padding:8px;transition:border-color .25s,box-shadow .25s}
+  .panel.ai{flex:1;min-width:0}
+  .panel.turn{border-color:#ffd966;box-shadow:0 0 0 2px rgba(255,217,102,.35),0 6px 18px rgba(0,0,0,.35)}
+  .panel.winner{border-color:#ffd966;background:rgba(255,217,102,.16);box-shadow:0 0 22px rgba(255,217,102,.45)}
+  .panel.folded{opacity:.45;filter:grayscale(.7)}
+  .p-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}
+  .p-name{font-weight:800;font-size:14px;white-space:nowrap}
+  .p-chips{font-size:12px;color:#ffe9a8;font-weight:700;white-space:nowrap}
+  .p-sub{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#d3e6f5;min-height:15px;margin-top:5px}
+  .badge{background:#ffd966;color:#4a3200;border-radius:999px;padding:1px 8px;font-weight:800;font-size:11px}
+  .badge.dim{background:rgba(255,255,255,.18);color:#eaf3fb}
+  .cards{display:flex;justify-content:center}
+  .card{
+    position:relative;flex:0 0 auto;border-radius:8px;color:#1c1c22;
+    background:linear-gradient(150deg,#ffffff 0%,#f4f1e8 55%,#e7e1d2 100%);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 0 0 0 3px #fff,inset 0 0 12px rgba(180,160,110,.35),0 3px 7px rgba(0,0,0,.4);
+    animation:deal .35s ease both;user-select:none;
+  }
+  @keyframes deal{from{transform:translateY(-14px) rotate(-3deg);opacity:0}to{transform:translateY(0) rotate(0);opacity:1}}
+  .card.red{color:#c6283d}
+  .card .corner{position:absolute;top:4px;left:5px;font-weight:800;line-height:1;text-align:center}
+  .card .corner.br{top:auto;left:auto;bottom:4px;right:5px;transform:rotate(180deg)}
+  .card .pip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.92}
+  .card.back{
+    background:
+      repeating-linear-gradient(45deg,rgba(255,255,255,.16) 0 4px,transparent 4px 8px),
+      repeating-linear-gradient(-45deg,rgba(255,255,255,.16) 0 4px,transparent 4px 8px),
+      linear-gradient(150deg,#2c5f8f,#173a5c);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 4px #f3e9d2,inset 0 0 0 5px rgba(0,0,0,.25),0 3px 7px rgba(0,0,0,.4);
+  }
+  .card.back::after{content:"참예";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,233,168,.9);font-weight:800;letter-spacing:1px}
+  .ais .cards{gap:4px}
+  .ais .card{width:36px;height:52px}
+  .ais .card .corner{font-size:11px}
+  .ais .card .corner .s{font-size:9px;display:block}
+  .ais .card .pip{font-size:20px}
+  .ais .card.back::after{font-size:10px}
+  .me .cards{gap:8px;padding-top:12px}
+  .me .card{flex:1 1 0;max-width:64px;aspect-ratio:5/7;cursor:pointer;transition:transform .15s,box-shadow .15s}
+  .me .card .corner{font-size:17px}
+  .me .card .corner .s{font-size:13px;display:block}
+  .me .card .pip{font-size:34px}
+  .me .card.sel{transform:translateY(-12px);box-shadow:inset 0 0 0 2px #e0483e,inset 0 0 0 4px #fff,0 10px 16px rgba(0,0,0,.45)}
+  .me .card .tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:#e0483e;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap;z-index:2}
+  .me .card .keep{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#ffe9a8;font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px;white-space:nowrap;z-index:2}
+  .msg{background:rgba(0,0,0,.36);border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.5;min-height:42px;display:flex;align-items:center;justify-content:center;text-align:center}
+  .msg b{color:#ffd966}
+  .actions{display:flex;gap:8px}
+  .act{flex:1;min-height:54px;border:none;border-radius:14px;font-size:16px;font-weight:800;cursor:pointer;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:transform .08s,opacity .15s}
+  .act:active{transform:scale(.97)}
+  .act:disabled{opacity:.35;cursor:default;transform:none}
+  .act.die{background:linear-gradient(180deg,#9a4a4a,#743232)}
+  .act.call{background:linear-gradient(180deg,#2e9e6b,#1d7350)}
+  .act.raise{background:linear-gradient(180deg,#e0a52e,#b57f14);color:#2e2000}
+  .act.change{background:linear-gradient(180deg,#ffd966,#e8b93a);color:#3a2a00;flex:2}
+  .act.sub{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);font-size:14px}
+  .act.new{background:linear-gradient(180deg,#ffd966,#e8b93a);color:#3a2a00;width:100%}
+  .act small{display:block;font-size:11px;font-weight:700;opacity:.85;margin-top:2px}
+  footer{font-size:11px;color:#a9c8e2;text-align:center;line-height:1.5}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center;z-index:50}
+  .modal.open{display:flex}
+  .sheet{background:#173a5c;border-top:2px solid #ffd966;border-radius:20px 20px 0 0;width:100%;max-width:430px;max-height:86dvh;overflow-y:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:up .25s ease}
+  @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .sheet h2{margin:0 0 6px;font-size:18px}
+  .sheet p{font-size:13px;line-height:1.6;color:#d8eaf7;margin:6px 0}
+  .sheet table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  .sheet td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.14)}
+  .sheet td:first-child{font-weight:800;color:#ffe9a8;white-space:nowrap}
+  .sheet td:last-child{color:#d8eaf7}
+  .close{width:100%;min-height:52px;border:none;border-radius:12px;background:#ffd966;color:#3a2a00;font-size:15px;font-weight:800;cursor:pointer;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🐶 참예 바둑이<span class="sub">로우바둑이</span></h1>
+    <button type="button" class="guide-btn" id="guideBtn">족보 가이드</button>
+  </header>
+  <div class="notice">가상 칩 전용 게임입니다. 현금 구매·환전·양도는 불가하며, 실제 돈이 오가지 않습니다.</div>
+
+  <div class="status">
+    <div class="stat"><div class="k">팟 (모인 칩)</div><div class="v" id="pot">0</div></div>
+    <div class="stat"><div class="k">단계</div><div class="v" id="stage" style="font-size:14px;padding-top:3px">-</div></div>
+    <div class="stat"><div class="k">내 칩 · 승수</div><div class="v" id="myStat">-</div></div>
+  </div>
+  <div class="phases" id="phases">
+    <div class="phase">🌅 아침 체인지</div><div class="phase">☀️ 점심 체인지</div><div class="phase">🌙 저녁 체인지</div>
+  </div>
+
+  <div class="ais" id="ais"></div>
+
+  <div class="msg" id="msg">새 게임을 눌러 시작하세요.</div>
+
+  <section class="panel me" id="mePanel">
+    <div class="p-head"><span class="p-name">나 (플레이어)</span><span class="p-chips" id="meChips"></span></div>
+    <div class="cards" id="meCards"></div>
+    <div class="p-sub" style="margin-top:12px"><span id="meHand"></span><span id="meBet"></span></div>
+  </section>
+
+  <div class="actions" id="actions"></div>
+  <footer>개인정보를 입력하지 않습니다 · 칩이 부족하면 무료로 자동 충전됩니다<br>무늬·숫자가 모두 다르고 낮을수록 강한 패입니다 (A가 가장 낮음)</footer>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="족보 가이드">
+  <div class="sheet">
+    <h2>로우바둑이 족보 가이드</h2>
+    <p>카드 4장을 받아 <b>아침·점심·저녁</b> 세 번 바꿀 수 있습니다. 무늬도 숫자도 겹치지 않는 카드만 유효하고, <b>숫자가 낮을수록</b> 강합니다. A는 가장 낮은 1로 봅니다. 체인지 뒤에는 콜·레이즈·다이 베팅이 이어집니다.</p>
+    <table>
+      <tr><td>골프</td><td>무늬가 모두 다른 A·2·3·4 — 가장 강한 패</td></tr>
+      <tr><td>세컨드 / 써드</td><td>A·2·3·5 / A·2·4·5 메이드</td></tr>
+      <tr><td>메이드</td><td>4장 모두 무늬·숫자가 다름. 가장 높은 카드(탑)가 낮을수록 강함</td></tr>
+      <tr><td>베이스</td><td>3장만 유효 (1장이 무늬나 숫자가 겹침)</td></tr>
+      <tr><td>투베이스</td><td>2장만 유효</td></tr>
+      <tr><td>원베이스</td><td>1장만 유효 — 가장 약함</td></tr>
+    </table>
+    <p>· 같은 등급끼리는 가장 높은 유효 카드부터 차례로 비교해 낮은 쪽이 이깁니다. 무늬에는 순서가 없어 숫자가 모두 같으면 비깁니다.<br>
+    · 겹친 카드는 자동으로 빠지고 남은 카드로 판정합니다. 내 카드 아래 표시로 유효 카드를 확인할 수 있어요.<br>
+    · 기본 참가비(앤티) 100칩, 레이즈는 단계마다 최대 3회. 가상 칩은 현금으로 바꿀 수 없습니다.</p>
+    <button type="button" class="close" id="closeBtn">닫기</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+var SUITS = ["\u2660","\u2665","\u2666","\u2663"]; // ♠ ♥ ♦ ♣
+var RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"]; // rank 1..13, A=1
+var ANTE = 100, START_CHIPS = 10000, MAX_RAISES = 3;
+var PHASE_NAMES = ["아침","점심","저녁"];
+
+var players, deck, pot, currentBet, raises, phaseIdx, acted, turn, phase, winners, lastMsg, selected;
+
+function freshPlayers(){
+  var names = ["나","AI 하늬","AI 도윤"];
+  return names.map(function(name,i){
+    return { id:i, name:name, isAI:i>0, chips:START_CHIPS, wins:0,
+      cards:[], folded:false, betRound:0, totalBet:0, lastAction:"", handLabel:"", revealed:false };
+  });
+}
+players = freshPlayers();
+phase = "idle"; pot = 0; phaseIdx = 0; winners = []; selected = {};
+
+function makeDeck(){
+  var d = [];
+  for(var s=0;s<4;s++) for(var r=1;r<=13;r++) d.push({suit:s, rank:r});
+  for(var i=d.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=d[i]; d[i]=d[j]; d[j]=t; }
+  return d;
+}
+function fmt(n){ return n.toLocaleString("ko-KR"); }
+function rankLabel(r){ return RANKS[r-1]; }
+
+function newHand(){
+  var refilled = false;
+  players.forEach(function(p){ if(p.chips < ANTE){ p.chips = START_CHIPS; refilled = true; } });
+  deck = makeDeck(); pot = 0; phaseIdx = 0; winners = []; selected = {};
+  players.forEach(function(p){
+    p.cards = []; p.folded = false; p.betRound = 0; p.totalBet = 0;
+    p.lastAction = ""; p.handLabel = ""; p.revealed = false;
+    for(var k=0;k<4;k++) p.cards.push(deck.pop());
+    p.chips -= ANTE; p.totalBet += ANTE; pot += ANTE;
+  });
+  phase = "change";
+  lastMsg = (refilled ? "칩이 부족해 무료로 충전했어요. " : "") +
+    "앤티 " + ANTE + "칩씩 냈습니다. <b>아침 체인지</b>: 바꿀 카드를 눌러 선택하세요.";
+  render();
+}
+
+/* ---------- 바둑이 판정 ---------- */
+function evaluate(cards){
+  var best = null;
+  for(var mask=1; mask<16; mask++){
+    var idx = [], suits = {}, ranks = {}, ok = true;
+    for(var i=0;i<4;i++) if(mask & (1<<i)){
+      var c = cards[i];
+      if(suits[c.suit] || ranks[c.rank]){ ok = false; break; }
+      suits[c.suit] = 1; ranks[c.rank] = 1; idx.push(i);
+    }
+    if(!ok) continue;
+    var sorted = idx.map(function(i){ return cards[i].rank; }).sort(function(a,b){ return b-a; });
+    if(!best || idx.length > best.idx.length ||
+       (idx.length === best.idx.length && lexLess(sorted, best.ranks))){
+      best = { idx:idx, ranks:sorted };
+    }
+  }
+  var size = best.idx.length, top = best.ranks[0];
+  var label;
+  if(size === 4){
+    var key = best.ranks.join(",");
+    if(key === "4,3,2,1") label = "골프 (A·2·3·4)";
+    else if(key === "5,3,2,1") label = "세컨드 (A·2·3·5)";
+    else if(key === "5,4,2,1") label = "써드 (A·2·4·5)";
+    else label = rankLabel(top) + "탑 메이드";
+  }
+  else if(size === 3) label = rankLabel(top) + "탑 베이스";
+  else if(size === 2) label = "투베이스 (" + best.ranks.map(rankLabel).join("·") + ")";
+  else label = "원베이스 (" + rankLabel(top) + ")";
+  best.size = size; best.top = top; best.label = label;
+  return best;
+}
+function lexLess(a,b){
+  for(var i=0;i<Math.min(a.length,b.length);i++){
+    if(a[i] !== b[i]) return a[i] < b[i];
+  }
+  return false;
+}
+function compareEval(a,b){ // 양수면 a가 강함
+  if(a.size !== b.size) return a.size - b.size;
+  for(var i=0;i<a.ranks.length;i++){
+    if(a.ranks[i] !== b.ranks[i]) return b.ranks[i] - a.ranks[i];
+  }
+  return 0;
+}
+
+/* ---------- 체인지 ---------- */
+function aiExchange(p){
+  var ev = evaluate(p.cards);
+  var keep = {};
+  ev.idx.forEach(function(i){ keep[i] = true; });
+  // 초반에 탑이 너무 높으면 그 카드도 교체해 낮은 메이드를 노림
+  if(ev.size >= 3 && ev.top >= 12 && phaseIdx < 2){
+    var topIdx = ev.idx.reduce(function(m,i){ return p.cards[i].rank > p.cards[m].rank ? i : m; }, ev.idx[0]);
+    if(!(ev.size === 4 && phaseIdx === 1 && ev.top === 12)) delete keep[topIdx];
+  }
+  var changed = 0;
+  for(var i=0;i<4;i++) if(!keep[i]){ p.cards[i] = deck.pop(); changed++; }
+  return changed;
+}
+function confirmChange(){
+  var me = players[0];
+  var myChanged = 0;
+  for(var i=0;i<4;i++) if(selected[i]){ me.cards[i] = deck.pop(); myChanged++; }
+  selected = {};
+  var notes = players.slice(1).map(function(p){
+    if(p.folded) return null;
+    var n = aiExchange(p);
+    p.lastAction = n === 0 ? "패스" : n + "장 교체";
+    return p.name + " " + (n === 0 ? "패스" : n + "장 교체");
+  }).filter(Boolean);
+  lastMsg = "<b>" + PHASE_NAMES[phaseIdx] + " 체인지</b> 완료 (나 " +
+    (myChanged === 0 ? "패스" : myChanged + "장 교체") + " · " + notes.join(" · ") + "). 이제 베팅해요.";
+  startBettingRound();
+}
+function recommend(){
+  var ev = evaluate(players[0].cards);
+  selected = {};
+  for(var i=0;i<4;i++) if(ev.idx.indexOf(i) < 0) selected[i] = true;
+  // 메이드인데 탑이 높으면 아침에만 탑 교체 추천
+  if(ev.size === 4 && ev.top >= 12 && phaseIdx === 0){
+    var topIdx = ev.idx.reduce(function(m,i){ return players[0].cards[i].rank > players[0].cards[m].rank ? i : m; }, ev.idx[0]);
+    selected[topIdx] = true;
+  }
+  render();
+}
+
+/* ---------- 베팅 ---------- */
+function startBettingRound(){
+  currentBet = 0; raises = 0; acted = {};
+  players.forEach(function(p){ p.betRound = 0; if(!p.folded && phaseIdx >= 0) { /* lastAction 유지 */ } });
+  phase = "bet"; turn = 0;
+  render(); advance();
+}
+function activePlayers(){ return players.filter(function(p){ return !p.folded; }); }
+function needsAction(p){
+  return !p.folded && p.chips > 0 && (!acted[p.id] || p.betRound < currentBet);
+}
+function advance(){
+  if(phase !== "bet") return;
+  if(activePlayers().length === 1){ winByFold(); return; }
+  for(var k=0;k<3;k++){
+    var idx = (turn + k) % 3;
+    if(needsAction(players[idx])){
+      turn = idx; render();
+      if(players[idx].isAI){
+        var p = players[idx];
+        setTimeout(function(){ if(phase==="bet" && players[turn]===p) aiAct(p); }, 750);
+      }
+      return;
+    }
+  }
+  endBettingRound();
+}
+function endBettingRound(){
+  if(phaseIdx >= 2){ showdown(); return; }
+  phaseIdx++; selected = {};
+  players.forEach(function(p){ p.lastAction = ""; });
+  if(players[0].folded){
+    // 내가 다이했으면 AI끼리 체인지·베팅을 자동 진행
+    var notes = players.slice(1).map(function(p){
+      if(p.folded) return null;
+      var n = aiExchange(p);
+      p.lastAction = n === 0 ? "패스" : n + "장 교체";
+      return p.name + " " + (n === 0 ? "패스" : n + "장 교체");
+    }).filter(Boolean);
+    lastMsg = "<b>" + PHASE_NAMES[phaseIdx] + " 체인지</b> (" + notes.join(" · ") + "). AI끼리 베팅 중이에요.";
+    startBettingRound();
+    return;
+  }
+  phase = "change";
+  lastMsg = "<b>" + PHASE_NAMES[phaseIdx] + " 체인지</b> 차례예요. 바꿀 카드를 눌러 선택하세요.";
+  render();
+}
+function pay(p, amount){
+  var real = Math.min(amount, p.chips);
+  p.chips -= real; p.betRound += real; p.totalBet += real; pot += real;
+  return real;
+}
+function raiseSize(){ return phaseIdx < 1 ? 100 : 200; }
+function applyAction(p, action){
+  var toCall = currentBet - p.betRound;
+  if(action === "die"){
+    p.folded = true; p.lastAction = "다이";
+    lastMsg = "<b>" + p.name + "</b> 다이!";
+  } else if(action === "call"){
+    if(toCall <= 0){ p.lastAction = "체크"; lastMsg = "<b>" + p.name + "</b> 체크."; }
+    else { pay(p, toCall); p.lastAction = "콜 " + fmt(p.betRound); lastMsg = "<b>" + p.name + "</b> 콜."; }
+  } else if(action === "raise"){
+    var target = currentBet + raiseSize();
+    pay(p, target - p.betRound);
+    if(p.betRound > currentBet){ currentBet = p.betRound; raises++; }
+    p.lastAction = (toCall > 0 ? "레이즈 " : "베팅 ") + fmt(p.betRound);
+    lastMsg = "<b>" + p.name + "</b> " + (toCall > 0 ? "레이즈!" : "베팅!") + " " + fmt(currentBet) + "칩까지 맞춰야 해요.";
+  }
+  acted[p.id] = true;
+  turn = (p.id + 1) % 3;
+  render(); advance();
+}
+
+/* ---------- AI 베팅 ---------- */
+function aiStrength(p){
+  var ev = evaluate(p.cards), s;
+  if(ev.size === 4) s = 0.97 - (ev.top - 4) * 0.032;       // 골프 .97 ~ K탑 .68
+  else if(ev.size === 3) s = 0.58 - ev.top * 0.016;          // 베이스
+  else if(ev.size === 2) s = 0.32 - ev.top * 0.01;           // 투베이스
+  else s = 0.14 - ev.top * 0.005;                            // 원베이스
+  if(phaseIdx === 2 && ev.size === 4) s += 0.04;             // 마지막엔 메이드 확신
+  return s + (Math.random() - 0.5) * 0.12;
+}
+function aiAct(p){
+  var toCall = currentBet - p.betRound;
+  var s = aiStrength(p);
+  var canRaise = raises < MAX_RAISES && p.chips > toCall + raiseSize() / 2;
+  if(toCall <= 0){
+    applyAction(p, (s > 0.62 && canRaise && Math.random() < 0.85) ? "raise" : "call");
+  } else if(s > 0.78 && canRaise){
+    applyAction(p, "raise");
+  } else if(s > 0.3 || toCall <= 100 || (s > 0.2 && Math.random() < 0.3)){
+    applyAction(p, "call");
+  } else {
+    applyAction(p, "die");
+  }
+}
+
+/* ---------- 정산 ---------- */
+function settle(winList, reason){
+  phase = "over"; winners = winList;
+  var share = Math.floor(pot / winList.length);
+  var rest = pot - share * winList.length;
+  winList.forEach(function(p,i){ p.chips += share + (i === 0 ? rest : 0); p.wins++; });
+  var names = winList.map(function(p){ return p.name; }).join(", ");
+  lastMsg = reason + " <b>" + names + "</b> 승리! 팟 " + fmt(pot) + "칩" +
+    (winList.length > 1 ? "을 나눠 가집니다." : "을 가져갑니다.");
+  pot = 0;
+  render();
+}
+function winByFold(){
+  var w = activePlayers()[0];
+  w.handLabel = "상대 전원 다이";
+  settle([w], "모두 다이했어요.");
+}
+function showdown(){
+  var results = activePlayers().map(function(p){
+    p.revealed = true;
+    var ev = evaluate(p.cards);
+    p.handLabel = ev.label;
+    return { p:p, ev:ev };
+  });
+  results.sort(function(a,b){ return compareEval(b.ev, a.ev); });
+  var winList = results.filter(function(r){ return compareEval(r.ev, results[0].ev) === 0; })
+    .map(function(r){ return r.p; });
+  settle(winList, "쇼다운! 최고 족보는 <b>" + results[0].ev.label + "</b>.");
+}
+
+/* ---------- 화면 ---------- */
+function cardHTML(c, hide, extra){
+  if(hide) return '<div class="card back" aria-label="비공개 카드"></div>';
+  var red = (c.suit === 1 || c.suit === 2) ? " red" : "";
+  var r = rankLabel(c.rank), s = SUITS[c.suit];
+  return '<div class="card' + red + (extra && extra.cls ? " " + extra.cls : "") + '"' +
+    (extra && extra.idx !== undefined ? ' data-idx="' + extra.idx + '" role="button" aria-label="' + r + s + ' 카드"' : "") + '>' +
+    (extra && extra.tag ? '<span class="tag">' + extra.tag + '</span>' : "") +
+    '<span class="corner">' + r + '<span class="s">' + s + '</span></span>' +
+    '<span class="pip">' + s + '</span>' +
+    '<span class="corner br">' + r + '<span class="s">' + s + '</span></span>' +
+    (extra && extra.keep ? '<span class="keep">' + extra.keep + '</span>' : "") + '</div>';
+}
+function render(){
+  document.getElementById("pot").textContent = fmt(pot);
+  document.getElementById("stage").textContent =
+    phase === "idle" ? "대기" :
+    phase === "over" ? "종료" :
+    PHASE_NAMES[phaseIdx] + (phase === "change" ? " 체인지" : " 베팅");
+  document.getElementById("myStat").textContent = fmt(players[0].chips) + " · " + players[0].wins + "승";
+  document.getElementById("msg").innerHTML = lastMsg || "";
+  var ph = document.getElementById("phases").children;
+  for(var i=0;i<3;i++){
+    ph[i].className = "phase" + (phase !== "idle" && i < phaseIdx || phase === "over" ? " done" : i === phaseIdx && phase !== "idle" ? " on" : "");
+  }
+
+  document.getElementById("ais").innerHTML = players.slice(1).map(function(p){
+    var cls = "panel ai" + (p.folded ? " folded" : "") +
+      (phase === "bet" && turn === p.id ? " turn" : "") +
+      (winners.indexOf(p) >= 0 ? " winner" : "");
+    var sub = p.folded ? '<span class="badge dim">다이</span>'
+      : p.handLabel ? '<span class="badge">' + p.handLabel + '</span>'
+      : p.lastAction ? '<span class="badge dim">' + p.lastAction + '</span>' : "<span></span>";
+    return '<section class="' + cls + '">' +
+      '<div class="p-head"><span class="p-name">' + p.name + '</span>' +
+      '<span class="p-chips">' + fmt(p.chips) + '칩 · ' + p.wins + '승</span></div>' +
+      '<div class="cards">' + p.cards.map(function(c){ return cardHTML(c, !p.revealed); }).join("") + '</div>' +
+      '<div class="p-sub">' + sub + '<span>' + (p.totalBet ? "낸 칩 " + fmt(p.totalBet) : "") + '</span></div></section>';
+  }).join("");
+
+  var me = players[0];
+  var mePanel = document.getElementById("mePanel");
+  mePanel.className = "panel me" + (me.folded ? " folded" : "") +
+    ((phase === "bet" && turn === 0) || phase === "change" ? " turn" : "") +
+    (winners.indexOf(me) >= 0 ? " winner" : "");
+  document.getElementById("meChips").textContent = fmt(me.chips) + "칩";
+  if(me.cards.length){
+    var ev = evaluate(me.cards);
+    document.getElementById("meCards").innerHTML = me.cards.map(function(c,i){
+      return cardHTML(c, false, {
+        idx:i,
+        cls: selected[i] ? "sel" : "",
+        tag: selected[i] ? "교체" : "",
+        keep: ev.idx.indexOf(i) >= 0 ? "유효" : "겹침"
+      });
+    }).join("");
+    document.getElementById("meHand").textContent = me.folded ? "다이했어요"
+      : (me.handLabel || ("현재 " + ev.label + " (" + ev.ranks.map(rankLabel).join("·") + ")"));
+    if(phase === "change"){
+      var cardEls = document.getElementById("meCards").querySelectorAll(".card");
+      cardEls.forEach(function(el){
+        el.addEventListener("click", function(){
+          var idx = +el.getAttribute("data-idx");
+          if(selected[idx]) delete selected[idx]; else selected[idx] = true;
+          render();
+        });
+      });
+    }
+  } else {
+    document.getElementById("meCards").innerHTML =
+      '<div style="color:#bcd9f2;font-size:13px;padding:26px 0">새 게임을 눌러 카드를 받으세요</div>';
+    document.getElementById("meHand").textContent = "";
+  }
+  document.getElementById("meBet").textContent = me.totalBet ? "낸 칩 " + fmt(me.totalBet) : "";
+
+  var box = document.getElementById("actions");
+  if(phase === "over" || phase === "idle"){
+    box.innerHTML = '<button type="button" class="act new" id="newBtn">' +
+      (phase === "idle" ? "새 게임 시작" : "새 게임 (다음 판)") +
+      '<small>앤티 ' + ANTE + '칩 · 가상 칩 전용</small></button>';
+    document.getElementById("newBtn").addEventListener("click", newHand);
+    return;
+  }
+  if(phase === "change"){
+    var n = Object.keys(selected).length;
+    box.innerHTML =
+      '<button type="button" class="act sub" id="recBtn">추천 선택<small>겹친 카드 자동 선택</small></button>' +
+      '<button type="button" class="act change" id="changeBtn">' +
+        (n === 0 ? "패스 (교체 안 함)" : n + "장 교체하기") +
+        '<small>' + PHASE_NAMES[phaseIdx] + ' 체인지 후 베팅으로</small></button>';
+    document.getElementById("recBtn").addEventListener("click", recommend);
+    document.getElementById("changeBtn").addEventListener("click", confirmChange);
+    return;
+  }
+  var myTurn = turn === 0 && !me.folded;
+  var toCall = Math.max(0, currentBet - me.betRound);
+  var canRaise = myTurn && raises < MAX_RAISES && me.chips > toCall;
+  box.innerHTML =
+    '<button type="button" class="act die" id="dieBtn"' + (myTurn ? "" : " disabled") + '>다이<small>이번 판 포기</small></button>' +
+    '<button type="button" class="act call" id="callBtn"' + (myTurn ? "" : " disabled") + '>' +
+      (toCall > 0 ? "콜 " + fmt(Math.min(toCall, me.chips)) : "체크") +
+      '<small>' + (toCall > 0 ? "맞춰서 계속" : "칩 없이 넘기기") + '</small></button>' +
+    '<button type="button" class="act raise" id="raiseBtn"' + (canRaise ? "" : " disabled") + '>' +
+      (currentBet > 0 ? "레이즈 +" + raiseSize() : "베팅 " + raiseSize()) +
+      '<small>' + (raises >= MAX_RAISES ? "레이즈 횟수 소진" : "판돈 키우기") + '</small></button>';
+  if(myTurn){
+    document.getElementById("dieBtn").addEventListener("click", function(){ applyAction(me, "die"); });
+    document.getElementById("callBtn").addEventListener("click", function(){ applyAction(me, "call"); });
+    if(canRaise) document.getElementById("raiseBtn").addEventListener("click", function(){ applyAction(me, "raise"); });
+  }
+}
+
+var modal = document.getElementById("modal");
+document.getElementById("guideBtn").addEventListener("click", function(){ modal.classList.add("open"); });
+document.getElementById("closeBtn").addEventListener("click", function(){ modal.classList.remove("open"); });
+modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("open"); });
+
+lastMsg = "AI 2명과 로우바둑이 한 판! <b>새 게임 시작</b>을 눌러주세요.";
+render();
+</script>
+</body>
+</html>
